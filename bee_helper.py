@@ -3,7 +3,7 @@
 Spelling Bee Helper App
 =============================================================================
 Initialization (Parameters/Dependencies):
-- Requires libraries: streamlit, pandas, re, datetime
+- Requires libraries: streamlit, pandas, re, datetime, zoneinfo
 - Inputs: Raw text pasted from the NYT Spelling Bee hints page (Grid & Two-Letter list),
   and a string of user-found words.
 
@@ -15,7 +15,8 @@ Algorithmic Logic (Step-by-Step):
 1. UI Configuration: Injects CSS to hide default elements. Sets column gaps.
 2. State Management: Initializes `st.session_state` to persist the raw input strings.
 3. Instructions UI: Renders an interactive `st.expander` containing a step-by-step
-   usage guide. Dynamically generates today's NYT hints URL using `datetime`.
+   usage guide. Dynamically generates today's NYT hints URL using `datetime` and 
+   `zoneinfo` to ensure Eastern Time alignment regardless of server location.
 4. Parse Metadata: Extracts 'PANGRAMS: X', 'WORDS: X', and 'POINTS: X'.
 5. Parse Grid Headers/Rows: 
    - Uses strict regex `(?<![a-zA-Z])([a-zA-Z]|Total|Σ)\s*:\s*([-\d\s]+)` to 
@@ -38,8 +39,8 @@ Algorithmic Logic (Step-by-Step):
 Expected Outputs/Side Effects:
 - Renders a reactive Streamlit UI with exactly 8 matrix rows. The first column 
   is shaded using a subset-mapped Pandas Styler. Instruction text is optimized 
-  for non-technical users with a dynamically updating date link. Step 1 is wrapped
-  in an auto-collapsing expander.
+  for non-technical users with a dynamically updating date link based on NYT time.
+  Step 1 is wrapped in an auto-collapsing expander.
 =============================================================================
 """
 
@@ -47,6 +48,7 @@ import streamlit as st
 import pandas as pd
 import re
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 class BeeConstants:
     DEFAULT_MIN_LENGTH = 4
@@ -85,6 +87,7 @@ class BeeParser:
 
         num_length_cols = len(lengths)
         
+        # Negative lookbehind prevents matching 'S:' from 'WORDS:' or 't:' from 'list:'
         rows_raw = re.findall(r'(?<![a-zA-Z])([a-zA-Z]|Total|Σ)\s*:\s*([-\d\s]+)', text, re.IGNORECASE)
         
         if not rows_raw:
@@ -150,8 +153,9 @@ def main():
     
     st.title("🐝 Spelling Bee Live Helper")
 
-    # Generate today's URL dynamically
-    today_str = datetime.now().strftime("%Y/%m/%d")
+    # Generate today's URL dynamically using the NYT timezone (Eastern Time)
+    nyt_timezone = ZoneInfo("America/New_York")
+    today_str = datetime.now(nyt_timezone).strftime("%Y/%m/%d")
     dynamic_hints_url = f"https://www.nytimes.com/{today_str}/crosswords/spelling-bee-forum.html"
 
     with st.expander("📖 How to use this app"):
